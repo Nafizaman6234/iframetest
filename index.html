@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Website Iframe Tester</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:#162b39;font:16px/1.5 system-ui,-apple-system,sans-serif}main{max-width:1160px;margin:auto;padding:32px 20px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}h1{font-size:clamp(22px,4vw,30px);letter-spacing:-.8px;margin:0}nav{display:flex;gap:8px}button{font:inherit;cursor:pointer;border:1px solid #d4dfe6;background:white;color:#405b6c;padding:10px 18px;border-radius:10px}button[aria-pressed=true]{background:#176b64;border-color:#176b64;color:white}button:focus-visible{outline:3px solid #65bfb4;outline-offset:3px}.frame-wrap{background:white;border:1px solid #dce5eb;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px #182c3910}iframe{display:block;width:100%;height:820px;border:0;background:white}@media(max-width:600px){main{padding:20px 12px}header{gap:16px}nav{width:100%}button{flex:1}iframe{height:calc(100dvh - 155px);min-height:500px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Website Iframe Tester</h1>
+      <nav aria-label="Select product">
+        <button type="button" data-product="0" aria-pressed="true">Product 1</button>
+        <button type="button" data-product="1" aria-pressed="false">Product 2</button>
+      </nav>
+    </header>
+    <div class="frame-wrap" id="product-host"></div>
+  </main>
+
+  <!-- EDIT HERE: replace each iframeSrc and scriptSrc with its hosted HTTPS URL. -->
+  <script>
+    const products = [
+      {
+        name: 'Product 1',
+        iframeSrc: 'https://avatar.humanxlab.com.au/embed?deployment=hx-141dfdb3cfb0a286e470a9c45d3ee27920f554b0f740bfaddcc572e0ac81e892&amp;mode=text', // Paste Product 1 iframe src here.
+        scriptSrc: 'https://avatar.humanxlab.com.au/humanx-embed.js'  // Paste Product 1 script src here.
+      },
+      {
+        name: 'Product 2',
+        iframeSrc: 'https://avatar.humanxlab.com.au/embed?deployment=hx-141dfdb3cfb0a286e470a9c45d3ee27920f554b0f740bfaddcc572e0ac81e892&amp;mode=voice', // Paste Product 2 iframe src here.
+        scriptSrc: 'https://avatar.humanxlab.com.au/humanx-embed.js'  // Paste Product 2 script src here.
+      }
+    ];
+
+    // Each selected integration runs in a fresh document so switching products
+    // removes the previous iframe, script, and script event listeners together.
+    const escapeAttribute = value => String(value).replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+    const safeUrl = value => {
+      if (!value) return '';
+      try {
+        const url = new URL(value);
+        return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+      } catch { return ''; }
+    };
+    function selectProduct(index) {
+      const product = products[index];
+      const iframeSrc = safeUrl(product.iframeSrc);
+      const scriptSrc = safeUrl(product.scriptSrc);
+      document.querySelectorAll('[data-product]').forEach((button, position) => {
+        button.textContent = products[position].name;
+        button.setAttribute('aria-pressed', String(position === index));
+      });
+      const container = document.createElement('iframe');
+      container.title = product.name + ' integration';
+      container.allow = 'microphone; camera; autoplay; fullscreen';
+      container.allowFullscreen = true;
+      container.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<style>html,body{margin:0;width:100%;height:100%;background:white}iframe{display:block;width:100%;height:100%;border:0}</style></head><body>' +
+        (iframeSrc ? '<iframe data-humanx-embed src="' + escapeAttribute(iframeSrc) +
+          '" title="' + escapeAttribute(product.name) + '" allow="microphone; camera; autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' : '') +
+        (scriptSrc ? '<script src="' + escapeAttribute(scriptSrc) + '" defer><\/script>' : '') +
+        '</body></html>';
+      document.getElementById('product-host').replaceChildren(container);
+    }
+    document.querySelectorAll('[data-product]').forEach(button => {
+      button.addEventListener('click', () => selectProduct(Number(button.dataset.product)));
+    });
+    selectProduct(0);
+  </script>
+</body>
+</html>
