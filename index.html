@@ -35,11 +35,7 @@
       }
     ];
 
-    // Each selected integration runs in a fresh document so switching products
-    // removes the previous iframe, script, and script event listeners together.
-    const escapeAttribute = value => String(value).replace(/[&<>"']/g, character => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[character]);
+    const loadedBridges = new Set();
     const safeUrl = value => {
       if (!value) return '';
       try {
@@ -50,23 +46,35 @@
     function selectProduct(index) {
       const product = products[index];
       const iframeSrc = safeUrl(product.iframeSrc);
-      const scriptSrc = safeUrl(product.scriptSrc);
+      const scriptSrc = safeUrl(product.scriptSrc) ||
+        (iframeSrc ? new URL('/humanx-embed.js', iframeSrc).href : '');
       document.querySelectorAll('[data-product]').forEach((button, position) => {
         button.textContent = products[position].name;
         button.setAttribute('aria-pressed', String(position === index));
       });
-      const container = document.createElement('iframe');
-      container.title = product.name + ' integration';
-      container.allow = 'microphone; camera; autoplay; fullscreen';
-      container.allowFullscreen = true;
-      container.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-        '<style>html,body{margin:0;width:100%;height:100%;background:white}iframe{display:block;width:100%;height:100%;border:0}</style></head><body>' +
-        (iframeSrc ? '<iframe data-humanx-embed src="' + escapeAttribute(iframeSrc) +
-          '" title="' + escapeAttribute(product.name) + '" allow="microphone; camera; autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' : '') +
-        (scriptSrc ? '<script src="' + escapeAttribute(scriptSrc) + '" defer><\/script>' : '') +
-        '</body></html>';
-      document.getElementById('product-host').replaceChildren(container);
+      const host = document.getElementById('product-host');
+      if (!iframeSrc) {
+        host.replaceChildren();
+        return;
+      }
+      if (scriptSrc && !loadedBridges.has(scriptSrc)) {
+        const script = document.createElement('script');
+        script.src = scriptSrc;
+        loadedBridges.add(scriptSrc);
+        script.addEventListener('error', () => {
+          loadedBridges.delete(scriptSrc);
+          script.remove();
+        });
+        document.head.append(script);
+      }
+      const frame = document.createElement('iframe');
+      frame.dataset.humanxEmbed = '';
+      frame.title = product.name + ' integration';
+      frame.allow = 'microphone; autoplay; fullscreen';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.src = iframeSrc;
+      host.replaceChildren(frame);
     }
     document.querySelectorAll('[data-product]').forEach(button => {
       button.addEventListener('click', () => selectProduct(Number(button.dataset.product)));
